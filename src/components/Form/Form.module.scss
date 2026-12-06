@@ -35,6 +35,27 @@
 		opacity 400ms ease;
 }
 
+.soundNudge {
+	animation: soundNudge 1.8s ease-in-out infinite;
+}
+
+@keyframes soundNudge {
+	0%,
+	100% {
+		transform: scale(1);
+	}
+
+	50% {
+		transform: scale(1.14);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.soundNudge {
+		animation: none;
+	}
+}
+
 .coupleSwitch {
 	min-height: 1.7em;
 	padding-left: 3.6em;

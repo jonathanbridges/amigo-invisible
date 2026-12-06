@@ -32,6 +32,13 @@ const App: FC = () => {
 		writeParty(gifters, result);
 	}, [gifters, result]);
 
+	useEffect(() => {
+		if (soundOn) {
+			playMusic();
+		}
+		// The saved speaker setting is only read once, when the page loads.
+	}, []);
+
 	const canDraw = gifters.length >= 3 && canAssignGifters(gifters);
 	const drawHint = getDrawHint(gifters);
 	const cleared = reveal !== 'off' || showModal;

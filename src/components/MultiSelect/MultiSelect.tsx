@@ -1,5 +1,6 @@
 import type { FC } from 'react';
 import Select, { MultiValue, StylesConfig } from 'react-select';
+import { PairColor, colorsForGifters, pairKey } from '../../helpers/pairColors';
 import { Gifter } from '../GifterListItem/types';
 
 interface Props {
@@ -34,7 +35,7 @@ const MultiSelect: FC<Props> = ({ currentGifter, gifters, onExclude }) => {
 		}));
 
 	const value = options.filter((option) => currentGifter.bannedReceivers.includes(option.value));
-	const selectStyles = linkStyles(currentGifter.name);
+	const selectStyles = linkStyles(currentGifter.name, colorsForGifters(gifters));
 
 	function handleChange(selected: MultiValue<SelectOption>): void {
 		onExclude(
@@ -64,30 +65,12 @@ const MultiSelect: FC<Props> = ({ currentGifter, gifters, onExclude }) => {
 		/>
 	);
 };
-const PASTELS = [
-	{ background: '#fde2e4', color: '#9b3a44' },
-	{ background: '#e3f4e4', color: '#24633a' },
-	{ background: '#dbeafe', color: '#1e4b8a' },
-	{ background: '#fff1c9', color: '#7a5b12' },
-	{ background: '#efe4fb', color: '#5b3d86' },
-	{ background: '#ffe4d6', color: '#8a4b2a' },
-	{ background: '#d5f5f2', color: '#1d6b66' },
-	{ background: '#fce1f1', color: '#8a3a6a' }
-];
+function linkStyles(owner: string, colors: Map<string, PairColor>): StylesConfig<SelectOption, true> {
+	const pastelFor = (other: string) => colors.get(pairKey(owner, other)) ?? { background: '#fde2e4', color: '#9b3a44' };
 
-function pairPastel(owner: string, other: string): { background: string; color: string } {
-	const key = [owner, other].sort((left, right) => left.localeCompare(right)).join('|');
-	let hash = 0;
-	for (const character of key) {
-		hash = (hash * 33 + character.charCodeAt(0)) >>> 0;
-	}
-	return PASTELS[hash % PASTELS.length];
-}
-
-function linkStyles(owner: string): StylesConfig<SelectOption, true> {
 	return {
 		multiValue: (base, { data }) => {
-			const pastel = pairPastel(owner, data.value);
+			const pastel = pastelFor(data.value);
 			return {
 				...base,
 				backgroundColor: pastel.background,
@@ -96,7 +79,7 @@ function linkStyles(owner: string): StylesConfig<SelectOption, true> {
 			};
 		},
 		multiValueLabel: (base, { data }) => {
-			const pastel = pairPastel(owner, data.value);
+			const pastel = pastelFor(data.value);
 			return {
 				...base,
 				color: pastel.color,
@@ -105,7 +88,7 @@ function linkStyles(owner: string): StylesConfig<SelectOption, true> {
 			};
 		},
 		multiValueRemove: (base, { data }) => {
-			const pastel = pairPastel(owner, data.value);
+			const pastel = pastelFor(data.value);
 			return {
 				...base,
 				color: pastel.color,

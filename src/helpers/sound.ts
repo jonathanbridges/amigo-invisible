@@ -1,12 +1,17 @@
+import bellsUrl from '../assets/festive-bells.mp3';
+import chimneyUrl from '../assets/chimney-laugh.mp3';
+import hohoUrl from '../assets/ho-ho-ho.mp3';
 import trackUrl from '../assets/snowman-shuffle.mp3';
 
 const SOUND_KEY = 'amigo-invisible-sound';
-const EIGHTH = 0.17;
 
 let track: HTMLAudioElement | null = null;
 let context: AudioContext | null = null;
-let master: GainNode | null = null;
-let run = 0;
+let effect: HTMLAudioElement | null = null;
+let resumeSongAfterEffect = false;
+let waitingForGesture = false;
+let listeningForGesture = false;
+let addTurn = 0;
 
 /**
  * Whether the visitor has opted in to the draw music
@@ -38,46 +43,92 @@ export function playMusic(): void {
 	if (!audio) {
 		return;
 	}
+	waitingForGesture = false;
+	clearGestureListener();
 	audio.currentTime = 0;
 	void audio.play().catch(() => {
-		// Playback can fail when the browser has no user gesture yet.
+		waitingForGesture = true;
+		listenForGesture();
 	});
 }
 
 /**
- * Pauses Snowman Shuffle and plays the short draw jingle
+ * Pauses Snowman Shuffle for Santa's ho ho ho, then lets the song continue
  */
 export function playDrawSting(): void {
 	if (track && !track.paused) {
 		track.pause();
 	}
-	startJingle();
+	playEffect(hohoUrl, { resumeSong: true });
 }
 
 /**
- * Stops the draw jingle and continues Snowman Shuffle where it left off
+ * Continues Snowman Shuffle where it left off
  */
 export function resumeMusic(): void {
-	stopJingle();
 	const audio = getTrack();
 	if (!audio) {
 		return;
 	}
 	void audio.play().catch(() => {
-		// Playback can fail when the browser has no user gesture yet.
+		waitingForGesture = true;
+		listenForGesture();
 	});
 }
 
 /**
- * Stops the song and the draw jingle
+ * Stops the song and any sound effect
  */
 export function stopMusic(): void {
-	stopJingle();
+	waitingForGesture = false;
+	clearGestureListener();
+	duckRun += 1;
+	stopEffect();
 	if (!track) {
 		return;
 	}
 	track.pause();
+	track.volume = 1;
 	track.currentTime = 0;
+}
+
+function listenForGesture(): void {
+	if (listeningForGesture) {
+		return;
+	}
+	listeningForGesture = true;
+	window.addEventListener('pointerdown', resumeAfterGesture);
+	window.addEventListener('keydown', resumeAfterGesture);
+}
+
+function clearGestureListener(): void {
+	if (!listeningForGesture) {
+		return;
+	}
+	listeningForGesture = false;
+	window.removeEventListener('pointerdown', resumeAfterGesture);
+	window.removeEventListener('keydown', resumeAfterGesture);
+}
+
+function resumeAfterGesture(event: Event): void {
+	const target = event.target;
+	if (target instanceof Element && target.closest('[aria-label="Sound on"], [aria-label="Sound off"]')) {
+		return;
+	}
+	clearGestureListener();
+	if (!waitingForGesture || !readSoundPreference()) {
+		waitingForGesture = false;
+		return;
+	}
+	waitingForGesture = false;
+	const audio = getTrack();
+	if (!audio) {
+		return;
+	}
+	void audio.play().catch(() => {
+		waitingForGesture = true;
+		listenForGesture();
+	});
 }
 
 function getContext(): AudioContext | null {
@@ -101,9 +152,21 @@ function getTrack(): HTMLAudioElement | null {
 }
 
 /**
- * A short triangle chime when a person or a couple is added
+ * A triangle chime, bells, or Santa's laugh when someone is added
  */
 export function playAddChime(notes = 1): void {
+	const turn = addTurn % 3;
+	addTurn += 1;
+	if (turn === 1) {
+		playEffect(bellsUrl, { duckMs: 3800 });
+		return;
+	}
+	if (turn === 2) {
+		playEffect(chimneyUrl, { duckMs: 2800 });
+		return;
+	}
+
+	stopEffect();
 	const audio = getContext();
 	if (!audio) {
 		return;
@@ -112,61 +175,96 @@ export function playAddChime(notes = 1): void {
 
 	const now = audio.currentTime + 0.02;
 	const output = audio.createGain();
-	output.gain.setValueAtTime(0.2, now);
+	output.gain.setValueAtTime(0.72, now);
 	output.connect(audio.destination);
+	duckMusic();
 	chime.slice(0, notes).forEach((frequency, index) => {
-		scheduleNote(audio, output, frequency, now + index * 0.11, 0.34);
+		scheduleNote(audio, output, frequency, now + index * 0.11, 0.48);
 	});
-	window.setTimeout(() => output.disconnect(), 900);
+	window.setTimeout(() => output.disconnect(), 1100);
 }
 
-function startJingle(): void {
-	const audio = getContext();
+function playEffect(url: string, options: { resumeSong?: boolean; duckMs?: number } = {}): void {
+	if (effect) {
+		effect.pause();
+		effect = null;
+	}
+	resumeSongAfterEffect = false;
+	if (typeof Audio === 'undefined') {
+		return;
+	}
+
+	const clip = new Audio(url);
+	effect = clip;
+	if (options.duckMs) {
+		duckMusic(options.duckMs);
+	}
+	if (options.resumeSong) {
+		resumeSongAfterEffect = true;
+	}
+	clip.addEventListener('ended', () => finishEffect(clip));
+	void clip.play().catch(() => finishEffect(clip));
+}
+
+function finishEffect(clip: HTMLAudioElement): void {
+	if (effect !== clip) {
+		return;
+	}
+	effect = null;
+	if (!resumeSongAfterEffect || !readSoundPreference()) {
+		resumeSongAfterEffect = false;
+		return;
+	}
+	resumeSongAfterEffect = false;
+	const audio = getTrack();
 	if (!audio) {
 		return;
 	}
-
-	stopJingle();
-	void audio.resume();
-
-	const now = audio.currentTime + 0.05;
-	master = audio.createGain();
-	master.gain.setValueAtTime(0.18, now);
-	master.connect(audio.destination);
-
-	const token = run;
-	const bells = noiseBuffer(audio);
-	let cursor = now;
-	tune.forEach(([frequency, eighths]) => {
-		const duration = eighths * EIGHTH;
-		if (frequency > 0) {
-			scheduleNote(audio, master as GainNode, frequency, cursor, duration);
-			scheduleBell(audio, master as GainNode, bells, cursor);
-		}
-		cursor += duration;
+	void audio.play().catch(() => {
+		waitingForGesture = true;
+		listenForGesture();
 	});
-
-	window.setTimeout(() => {
-		if (token === run) {
-			master?.disconnect();
-			master = null;
-		}
-	}, (cursor - now) * 1000 + 200);
 }
 
-function stopJingle(): void {
-	run += 1;
-	if (!context || !master) {
-		master = null;
+function stopEffect(): void {
+	resumeSongAfterEffect = false;
+	if (!effect) {
 		return;
 	}
-	const now = context.currentTime;
-	const gain = master;
-	gain.gain.cancelScheduledValues(now);
-	gain.gain.setValueAtTime(gain.gain.value, now);
-	gain.gain.linearRampToValueAtTime(0, now + 0.2);
-	window.setTimeout(() => gain.disconnect(), 250);
-	master = null;
+	effect.pause();
+	effect = null;
+}
+
+let duckRun = 0;
+
+function duckMusic(holdMs = 720): void {
+	if (!track || track.paused) {
+		return;
+	}
+	const audio = track;
+	const token = ++duckRun;
+	rampVolume(audio, audio.volume, 0.12, 70, token);
+	window.setTimeout(() => {
+		if (token !== duckRun || !track) {
+			return;
+		}
+		rampVolume(track, track.volume, 1, 360, token);
+	}, holdMs);
+}
+
+function rampVolume(audio: HTMLAudioElement, from: number, to: number, ms: number, token: number): void {
+	const start = performance.now();
+	const step = (now: number) => {
+		if (token !== duckRun) {
+			return;
+		}
+		const progress = Math.min(1, (now - start) / ms);
+		audio.volume = from + (to - from) * progress;
+		if (progress < 1) {
+			requestAnimationFrame(step);
+		}
+	};
+	requestAnimationFrame(step);
 }
 
 function scheduleNote(ctx: AudioContext, output: GainNode, frequency: number, time: number, duration: number): void {
@@ -183,72 +281,7 @@ function scheduleNote(ctx: AudioContext, output: GainNode, frequency: number, ti
 	osc.stop(time + duration + 0.05);
 }
 
-function scheduleBell(ctx: AudioContext, output: GainNode, buffer: AudioBuffer, time: number): void {
-	const source = ctx.createBufferSource();
-	const filter = ctx.createBiquadFilter();
-	const gain = ctx.createGain();
-	source.buffer = buffer;
-	filter.type = 'highpass';
-	filter.frequency.setValueAtTime(1800, time);
-	gain.gain.setValueAtTime(0.22, time);
-	gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.07);
-	source.connect(filter);
-	filter.connect(gain);
-	gain.connect(output);
-	source.start(time);
-	source.stop(time + 0.08);
-}
-
-function noiseBuffer(ctx: AudioContext): AudioBuffer {
-	const length = Math.floor(ctx.sampleRate * 0.08);
-	const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-	const data = buffer.getChannelData(0);
-	for (let index = 0; index < length; index += 1) {
-		data[index] = (Math.random() * 2 - 1) * (1 - index / length);
-	}
-	return buffer;
-}
-
 const chime = [880, 1318.51];
-
-const tune: Array<[number, number]> = [
-	[329.63, 1],
-	[329.63, 1],
-	[329.63, 2],
-	[329.63, 1],
-	[329.63, 1],
-	[329.63, 2],
-	[329.63, 1],
-	[392, 1],
-	[261.63, 1],
-	[293.66, 1],
-	[329.63, 4],
-	[349.23, 1],
-	[349.23, 1],
-	[349.23, 1],
-	[349.23, 1],
-	[349.23, 1],
-	[329.63, 1],
-	[329.63, 1],
-	[329.63, 1],
-	[329.63, 1],
-	[293.66, 1],
-	[293.66, 1],
-	[329.63, 1],
-	[293.66, 2],
-	[392, 2],
-	[329.63, 1],
-	[329.63, 1],
-	[329.63, 2],
-	[329.63, 1],
-	[329.63, 1],
-	[329.63, 2],
-	[329.63, 1],
-	[392, 1],
-	[261.63, 1],
-	[293.66, 1],
-	[261.63, 4]
-];
 
 declare global {
 	interface Window {

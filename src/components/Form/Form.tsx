@@ -134,7 +134,7 @@ const FormComponent: FC<Props> = ({ gifters, onAddPeople, onDrawNames, canDraw, 
 					{asCouple ? 'Add couple' : 'Add name'}
 				</Button>
 				<Button
-					className='me-2'
+					className={`me-2 ${soundOn ? '' : styles.soundNudge}`}
 					variant={soundOn ? 'secondary' : 'outline-secondary'}
 					type='button'
 					aria-pressed={soundOn}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FC } from 'react';
 import { Button, ListGroup } from 'react-bootstrap';
-import { ArrowRight, Dice5Fill } from 'react-bootstrap-icons';
+import { ArrowRight, Clipboard, Dice5Fill } from 'react-bootstrap-icons';
 import SnowBurst from '../Particles/SnowBurst';
 import styles from './Modal.module.scss';
 
@@ -38,11 +38,13 @@ interface Props {
 const ModalComponent: FC<Props> = ({ show, shuffleKey, onHide, result, onShuffle, onReset }) => {
 	const [confirmingReset, setConfirmingReset] = useState(false);
 	const [snowing, setSnowing] = useState(false);
+	const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
 
 	useEffect(() => {
 		if (!show) {
 			setConfirmingReset(false);
 			setSnowing(false);
+			setCopyState('idle');
 			return;
 		}
 		if (prefersReducedMotion()) {
@@ -52,6 +54,10 @@ const ModalComponent: FC<Props> = ({ show, shuffleKey, onHide, result, onShuffle
 		const timer = window.setTimeout(() => setSnowing(false), 1100);
 		return () => window.clearTimeout(timer);
 	}, [show]);
+
+	useEffect(() => {
+		setCopyState('idle');
+	}, [shuffleKey]);
 
 	useEffect(() => {
 		if (!show) {
@@ -70,6 +76,21 @@ const ModalComponent: FC<Props> = ({ show, shuffleKey, onHide, result, onShuffle
 	function hide(): void {
 		setConfirmingReset(false);
 		onHide();
+	}
+
+	async function copyResults(): Promise<void> {
+		const text = emailForResults(result);
+		try {
+			await navigator.clipboard.writeText(text);
+			setCopyState('copied');
+		} catch {
+			try {
+				copyWithTextarea(text);
+				setCopyState('copied');
+			} catch {
+				setCopyState('failed');
+			}
+		}
 	}
 
 	if (!show) {
@@ -119,8 +140,13 @@ const ModalComponent: FC<Props> = ({ show, shuffleKey, onHide, result, onShuffle
 								<Dice5Fill className='me-2' aria-hidden size={18} />
 								Shuffle
 							</Button>
-							<Button variant='outline-secondary' onClick={() => window.print()}>
-								Print
+							<Button
+								variant='outline-secondary'
+								onClick={() => void copyResults()}
+								aria-label={copyLabel(copyState)}
+							>
+								<Clipboard className='me-2' aria-hidden size={18} />
+								{copyState === 'copied' ? 'Copied' : copyState === 'failed' ? 'Try again' : 'Copy'}
 							</Button>
 						</>
 					)}
@@ -129,6 +155,45 @@ const ModalComponent: FC<Props> = ({ show, shuffleKey, onHide, result, onShuffle
 		</div>
 	);
 };
+
+function copyLabel(state: 'idle' | 'copied' | 'failed'): string {
+	if (state === 'copied') {
+		return 'Results copied';
+	}
+	if (state === 'failed') {
+		return "Couldn't copy the results";
+	}
+	return 'Copy results';
+}
+
+/**
+ * Copies through a text field when the clipboard API is unavailable
+ */
+function copyWithTextarea(text: string): void {
+	const area = document.createElement('textarea');
+	area.value = text;
+	area.setAttribute('readonly', '');
+	area.style.position = 'fixed';
+	area.style.left = '0';
+	area.style.top = '0';
+	area.style.opacity = '0';
+	document.body.appendChild(area);
+	area.focus();
+	area.select();
+	const copied = document.execCommand('copy');
+	area.remove();
+	if (!copied) {
+		throw new Error('copy failed');
+	}
+}
+
+/**
+ * Plain text a person can paste into an email
+ */
+export function emailForResults(result: Map<string, string>): string {
+	const lines = Array.from(result).map(([giver, recipient]) => `${giver} gives to ${recipient}`);
+	return ['Secret Santa', '', ...lines].join('\n');
+}
 
 function prefersReducedMotion(): boolean {
 	return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;

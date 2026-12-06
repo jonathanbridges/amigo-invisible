@@ -1,6 +1,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { vi } from 'vitest';
 import App from './App';
+import { emailForResults } from './components/Modal/Modal';
 
 test('remembers the list and the last draw', async () => {
 	const user = userEvent.setup();
@@ -30,6 +32,23 @@ test('remembers the list and the last draw', async () => {
 		.map((item) => item.textContent ?? '');
 	expect(pairings.some((text) => text.includes('Ada') && text.includes('Cam'))).toBe(true);
 	expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+	const writeText = vi.fn().mockResolvedValue(undefined);
+	Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+	await user.click(within(dialog).getByRole('button', { name: 'Copy results' }));
+	await waitFor(() => {
+		expect(writeText).toHaveBeenCalledWith(
+			emailForResults(
+				new Map([
+					['Ada', 'Cam'],
+					['Cam', 'Bea'],
+					['Bea', 'Dee'],
+					['Dee', 'Ada']
+				])
+			)
+		);
+	});
+	expect(within(dialog).getByRole('button', { name: 'Results copied' })).toBeInTheDocument();
 
 	await user.click(within(dialog).getByRole('button', { name: 'Close' }));
 	expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
