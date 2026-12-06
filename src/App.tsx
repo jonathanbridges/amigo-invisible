@@ -33,10 +33,17 @@ const App: FC = () => {
 	}, [gifters, result]);
 
 	useEffect(() => {
-		if (soundOn) {
-			playMusic();
+		if (!soundOn) {
+			return;
 		}
 		// The saved speaker setting is only read once, when the page loads.
+		// Wait until images finish so the song does not crowd them out.
+		if (document.readyState === 'complete') {
+			playMusic();
+			return;
+		}
+		window.addEventListener('load', playMusic, { once: true });
+		return () => window.removeEventListener('load', playMusic);
 	}, []);
 
 	const canDraw = gifters.length >= 3 && canAssignGifters(gifters);

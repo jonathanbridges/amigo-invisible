@@ -145,8 +145,12 @@ function getTrack(): HTMLAudioElement | null {
 		return null;
 	}
 	if (!track) {
-		track = new Audio(trackUrl);
+		track = new Audio();
 		track.loop = true;
+		track.preload = 'none';
+		// Keep the song behind images and scripts while it downloads.
+		track.setAttribute('fetchpriority', 'low');
+		track.src = trackUrl;
 	}
 	return track;
 }
