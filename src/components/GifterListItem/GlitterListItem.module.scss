@@ -1,3 +1,38 @@
 .item {
-  min-height: 56px;
+	min-height: 56px;
+	gap: 0.75rem;
+	align-items: center;
+}
+
+.name {
+	flex: 1 1 auto;
+}
+
+.exclude {
+	flex: 0 0 16rem;
+	width: 16rem;
+	max-width: 100%;
+}
+
+@media (max-width: 767px) {
+	.item {
+		flex-wrap: wrap;
+		align-items: center;
+	}
+
+	.name {
+		order: 1;
+		flex: 1 1 auto;
+	}
+
+	.remove {
+		order: 2;
+	}
+
+	.exclude {
+		order: 3;
+		flex: 1 1 100%;
+		width: 100%;
+		min-width: 0;
+	}
 }

@@ -1,0 +1,188 @@
+.overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 2000;
+	display: grid;
+	place-items: center;
+	background: transparent;
+	transition: opacity 400ms ease;
+}
+
+.leaving {
+	opacity: 0;
+	pointer-events: none;
+}
+
+.stage {
+	position: relative;
+	width: min(100% - 2rem, 32rem);
+	height: 24rem;
+}
+
+.hat {
+	position: absolute;
+	left: 50%;
+	top: 42%;
+	z-index: 3;
+	width: 11rem;
+	height: auto;
+	filter: invert(1);
+	opacity: 0;
+	transform: translate(-50%, -30%);
+	transform-origin: 50% 70%;
+	animation:
+		arrive 560ms cubic-bezier(0.16, 0.84, 0.3, 1.15) var(--santa) forwards,
+		shake 0.4s ease-in-out var(--shake-start) 3;
+}
+
+.wobble {
+	position: absolute;
+	inset: 0;
+	transform-origin: 50% 46%;
+	animation: drift var(--spin) linear var(--spin-delay) forwards;
+}
+
+.ring {
+	position: absolute;
+	inset: 0;
+	transform-origin: 50% 46%;
+	animation: orbit var(--spin) linear var(--spin-delay) forwards;
+}
+
+.chip {
+	position: absolute;
+	left: 50%;
+	top: 46%;
+	z-index: 2;
+	padding: 0.3rem 0.75rem;
+	border-radius: 999px;
+	background: #fff;
+	color: #c30f16;
+	font-weight: 700;
+	white-space: nowrap;
+	opacity: 0;
+	transform: translate(-50%, -50%) translate(var(--x), var(--y));
+	animation:
+		pop var(--pop) cubic-bezier(0.2, 0.85, 0.28, 1.35) var(--pop-delay) forwards,
+		level var(--spin) linear var(--spin-delay) forwards,
+		into-hat var(--drop) ease-in var(--drop-delay) forwards;
+}
+
+@keyframes arrive {
+	from {
+		opacity: 0;
+		transform: translate(-50%, -8%) scale(0.45);
+	}
+
+	to {
+		opacity: 1;
+		transform: translate(-50%, -30%) scale(1);
+	}
+}
+
+@keyframes drift {
+	0% {
+		transform: translate(0, 0) scale(1);
+	}
+
+	12.5% {
+		transform: translate(18px, -14px) scale(1.07);
+	}
+
+	25% {
+		transform: translate(8px, 20px) scale(0.93);
+	}
+
+	37.5% {
+		transform: translate(-18px, 10px) scale(1.06);
+	}
+
+	50% {
+		transform: translate(-6px, -20px) scale(0.94);
+	}
+
+	62.5% {
+		transform: translate(16px, -8px) scale(1.07);
+	}
+
+	75% {
+		transform: translate(10px, 18px) scale(0.93);
+	}
+
+	87.5% {
+		transform: translate(-16px, 6px) scale(1.05);
+	}
+
+	100% {
+		transform: translate(0, 0) scale(1);
+	}
+}
+
+@keyframes orbit {
+	to {
+		transform: rotate(720deg);
+	}
+}
+
+@keyframes pop {
+	0% {
+		opacity: 0;
+		transform: translate(-50%, -50%) translate(var(--x), var(--y)) scale(0.2);
+	}
+
+	70% {
+		opacity: 1;
+		transform: translate(-50%, -50%) translate(var(--x), var(--y)) scale(1.12);
+	}
+
+	100% {
+		opacity: 1;
+		transform: translate(-50%, -50%) translate(var(--x), var(--y)) scale(1);
+	}
+}
+
+@keyframes level {
+	from {
+		transform: translate(-50%, -50%) translate(var(--x), var(--y));
+	}
+
+	to {
+		transform: translate(-50%, -50%) translate(var(--x), var(--y)) rotate(-720deg);
+	}
+}
+
+@keyframes into-hat {
+	from {
+		opacity: 1;
+		transform: translate(-50%, -50%) translate(var(--x), var(--y));
+	}
+
+	to {
+		opacity: 0;
+		transform: translate(-50%, -50%) scale(0.12);
+	}
+}
+
+@keyframes shake {
+	0%,
+	100% {
+		transform: translate(-50%, -30%) rotate(0deg);
+	}
+
+	25% {
+		transform: translate(-50%, -30%) rotate(-8deg);
+	}
+
+	75% {
+		transform: translate(-50%, -30%) rotate(8deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.hat,
+	.wobble,
+	.ring,
+	.chip {
+		animation: none;
+	}
+}

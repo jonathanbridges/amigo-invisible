@@ -1,3 +1,4 @@
+import type { FC } from "react";
 import { CSSTransition, TransitionGroup } from "react-transition-group";
 import { ListGroup } from "react-bootstrap";
 import { Gifter } from "../GifterListItem/types";
@@ -10,9 +11,9 @@ interface Props {
 	 */
 	gifters: Gifter[];
 	/**
-	 * Updates the gifters list
+	 * Links or unlinks people who should not exchange gifts
 	 */
-	updateGifters: (gifters: Gifter[]) => void;
+	onExclude: (name: string, excluded: string[]) => void;
 	/**
 	 * Callback function used to remove a gifter from the list
 	 */
@@ -22,7 +23,7 @@ interface Props {
 /**
  * Renders the list of gifters
  */
-const GifterList: React.FC<Props> = ({ gifters, updateGifters, removeGifter }) => {
+const GifterList: FC<Props> = ({ gifters, onExclude, removeGifter }) => {
 	return (
 		<ListGroup as='ol' numbered className="mt-3 mt-md-0">
 			<TransitionGroup component={null}>
@@ -41,7 +42,7 @@ const GifterList: React.FC<Props> = ({ gifters, updateGifters, removeGifter }) =
 						>
 							<GifterListItem
 								currentGifter={currentGifter}
-								updateGifters={updateGifters}
+								onExclude={onExclude}
 								removeGifter={removeGifter}
 								gifters={gifters}
 								ref={nodeRef}

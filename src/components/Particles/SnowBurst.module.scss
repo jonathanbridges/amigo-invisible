@@ -1,0 +1,24 @@
+.burst {
+	position: fixed;
+	inset: 0;
+	z-index: 2060;
+	pointer-events: none;
+	animation: burst 250ms ease 750ms forwards;
+}
+
+.canvas {
+	position: absolute;
+	inset: 0;
+}
+
+@keyframes burst {
+	to {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.burst {
+		display: none;
+	}
+}

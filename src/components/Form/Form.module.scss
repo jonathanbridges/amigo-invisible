@@ -1,0 +1,53 @@
+.partner {
+	display: grid;
+	grid-template-rows: 1fr;
+	opacity: 1;
+}
+
+.partnerInner {
+	min-height: 0;
+	overflow: hidden;
+}
+
+.partnerEnter {
+	grid-template-rows: 0fr;
+	opacity: 0;
+}
+
+.partnerEnterActive {
+	grid-template-rows: 1fr;
+	opacity: 1;
+	transition:
+		grid-template-rows 400ms ease,
+		opacity 400ms ease;
+}
+
+.partnerExit {
+	grid-template-rows: 1fr;
+	opacity: 1;
+}
+
+.partnerExitActive {
+	grid-template-rows: 0fr;
+	opacity: 0;
+	transition:
+		grid-template-rows 400ms ease,
+		opacity 400ms ease;
+}
+
+.coupleSwitch {
+	min-height: 1.7em;
+	padding-left: 3.6em;
+
+	:global(.form-check-input) {
+		width: 3em;
+		height: 1.55em;
+		margin-top: 0.05em;
+		margin-left: -3.6em;
+	}
+
+	:global(.form-check-label) {
+		padding-top: 0.15em;
+		line-height: 1.45;
+	}
+}

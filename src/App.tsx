@@ -1,127 +1,126 @@
-import React, { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { FC } from 'react';
 import { Card, Col, Container, Row } from 'react-bootstrap';
 import './styles/global.scss';
 import GifterList from './components/GifterList/GifterList';
 import { Gifter } from './components/GifterListItem/types';
-import drawNames from './helpers/utils';
+import drawNames, { canAssignGifters, linkExclusions, removeLinkedGifter } from './helpers/utils';
+import { playDrawSting, playMusic, readSoundPreference, resumeMusic, stopMusic, writeSoundPreference } from './helpers/sound';
+import { readParty, writeParty } from './helpers/storage';
 import ParticlesComponent from './components/Particles/Particles';
 import FormComponent from './components/Form/Form';
 import NavbarComponent from './components/Navbar/Navbar';
 import logo from './logo.png';
+import styles from './App.module.scss';
 import ModalComponent from './components/Modal/Modal';
-
-export interface GifterErrors {
-	alreadyExists?: boolean;
-	minLength?: boolean;
-}
+import DrawReveal from './components/DrawReveal/DrawReveal';
 
 /**
  * Renders the secret santa application
  */
-const App: React.FC = () => {
-	const [gifters, setGifters] = useState<Gifter[]>([]);
-	const [gifterErrors, setGifterErrors] = useState<GifterErrors>({});
-	const [result, setResult] = useState<Map<string, string>>(new Map());
-	const [showModal, setShowModal] = useState<boolean>(false);
+const App: FC = () => {
+	const [savedParty] = useState(readParty);
+	const [gifters, setGifters] = useState<Gifter[]>(savedParty.gifters);
+	const [result, setResult] = useState<Map<string, string>>(savedParty.result);
+	const [showModal, setShowModal] = useState(savedParty.result.size > 0);
+	const [reveal, setReveal] = useState<'off' | 'play' | 'fade'>('off');
+	const [shuffleKey, setShuffleKey] = useState(0);
+	const [soundOn, setSoundOn] = useState(readSoundPreference);
+	const fadeTimer = useRef<number | null>(null);
 
-	const gifterRef = useRef<HTMLInputElement>(null);
+	useEffect(() => {
+		writeParty(gifters, result);
+	}, [gifters, result]);
 
-	/**
-	 * Adds a gifter
-	 */
-	function addGifter(): void {
-		const gifterInput = gifterRef.current;
-		if (gifterInput) {
-			const gifterName = gifterInput.value;
+	const canDraw = gifters.length >= 3 && canAssignGifters(gifters);
+	const drawHint = getDrawHint(gifters);
+	const cleared = reveal !== 'off' || showModal;
 
-			const { alreadyExists, minLength } = validateGifter(gifterName);
-			setGifterErrors({ alreadyExists, minLength });
-
-			if (!alreadyExists && !minLength) {
-				const gifter: Gifter = {
-					name: gifterName,
-					bannedReceivers: []
-				};
-
-				setGifters((prevState) => [...prevState, gifter]);
-				gifterRef.current.value = '';
-			}
-		}
-		if (result) {
-			setResult(new Map());
-		}
+	function addPeople(people: Gifter[]): void {
+		setGifters((current) => {
+			let next = current;
+			people.forEach((person) => {
+				next = linkExclusions([...next, { name: person.name, bannedReceivers: [] }], person.name, person.bannedReceivers);
+			});
+			return next;
+		});
+		setResult(new Map());
 	}
 
-	/**
-	 * Updates the gifters list
-	 *
-	 * @param gifters the new gifters list
-	 */
-	function updateGifters(gifters: Gifter[]): void {
-		setGifters(gifters);
-		if (result) {
-			setResult(new Map());
-		}
+	function exclude(name: string, excluded: string[]): void {
+		setGifters((current) => linkExclusions(current, name, excluded));
+		setResult(new Map());
 	}
 
-	/**
-	 * Removes a gifter from the gifter list
-	 *
-	 * @param gifter the gifter to be removed
-	 */
 	function removeGifter(gifter: Gifter): void {
-		setGifters((prevState) => prevState.filter((prevGifter) => prevGifter.name !== gifter.name));
-		if (result) {
-			setResult(new Map());
+		setGifters((current) => removeLinkedGifter(current, gifter.name));
+		setResult(new Map());
+	}
+
+	function toggleSound(): void {
+		setSoundOn((current) => {
+			const next = !current;
+			writeSoundPreference(next);
+			if (next) {
+				playMusic();
+			} else {
+				stopMusic();
+			}
+			return next;
+		});
+	}
+
+	function beginDraw(): void {
+		if (!canDraw) {
+			return;
 		}
-	}
-
-	/**
-	 * Validates that the gifter input
-	 */
-	function validateGifter(gifterName: string): GifterErrors {
-		const alreadyExists = gifters.some((gifter: Gifter) => gifter.name === gifterName);
-		const minLength = gifterName.length < 3;
-
-		return { alreadyExists, minLength };
-	}
-
-	/**
-	 * Updates the result Map
-	 *
-	 * @param incomingResult the result from the name draw
-	 */
-	function updateResult(incomingResult: Map<string, string>): void {
-		setResult(incomingResult);
-	}
-
-	/**
-	 * Whether or not the name draw and begin
-	 */
-	function isInvalidSetup(): boolean {
-		if (gifters.length < 3) {
-			// cannot submit if there are not enough gifters
-			return true;
-		} else if (gifters.some((gifter) => gifter.bannedReceivers.length === gifters.length - 1)) {
-			// cannot submit if a gifter has banned all other gifters
-			return true;
-		} else {
-			// cannot submit if all other gifters have banned a single recipient
-			const bannedHash = new Map<string, number>();
-			gifters.forEach((gifter: Gifter) =>
-				gifter.bannedReceivers.forEach((bannedReceiver: string) => {
-					const currentValue: number = bannedHash.get(bannedReceiver) || 0;
-					bannedHash.set(bannedReceiver, currentValue + 1);
-				})
-			);
-
-			return Array.from(bannedHash.values()).some((banCount) => banCount === gifters.length - 1);
+		drawNames(gifters, setResult);
+		if (soundOn && !prefersReducedMotion()) {
+			playDrawSting();
 		}
+		if (prefersReducedMotion()) {
+			setShowModal(true);
+			return;
+		}
+		setReveal('play');
+	}
+
+	function finishReveal(): void {
+		if (soundOn) {
+			resumeMusic();
+		}
+		setShowModal(true);
+		setReveal('fade');
+		if (fadeTimer.current) {
+			window.clearTimeout(fadeTimer.current);
+		}
+		fadeTimer.current = window.setTimeout(() => {
+			fadeTimer.current = null;
+			setReveal('off');
+		}, 400);
+	}
+
+	function shuffleDraw(): void {
+		if (fadeTimer.current) {
+			window.clearTimeout(fadeTimer.current);
+			fadeTimer.current = null;
+		}
+		drawNames(gifters, setResult);
+		setShuffleKey((key) => key + 1);
+		if (soundOn && !prefersReducedMotion()) {
+			playDrawSting();
+		}
+		if (prefersReducedMotion()) {
+			return;
+		}
+		setShowModal(false);
+		setReveal('play');
 	}
 
 	return (
 		<div className='App'>
 			<ParticlesComponent />
+			<div className={`${styles.page} ${cleared ? styles.away : ''}`} aria-hidden={cleared || undefined} inert={cleared || undefined}>
 			<NavbarComponent logo={logo} />
 			<Container className='bg-primary' as='main'>
 				<Row>
@@ -129,37 +128,65 @@ const App: React.FC = () => {
 						<Card>
 							<Card.Body>
 								<FormComponent
-									gifterErrors={gifterErrors}
-									gifterRef={gifterRef}
-									onAddGifter={(event) => {
-										event.preventDefault();
-										addGifter();
-									}}
-									onDrawNames={(): void => {
-										setShowModal(true);
-										drawNames(gifters, updateResult);
-									}}
-									isDisabled={isInvalidSetup()}
+									gifters={gifters}
+									onAddPeople={addPeople}
+									onDrawNames={beginDraw}
+									canDraw={canDraw}
+									drawHint={drawHint}
+									soundOn={soundOn}
+									onToggleSound={toggleSound}
 								/>
 							</Card.Body>
 						</Card>
 					</Col>
 					<Col>
-						<GifterList gifters={gifters} updateGifters={updateGifters} removeGifter={removeGifter} />
+						<GifterList gifters={gifters} onExclude={exclude} removeGifter={removeGifter} />
 					</Col>
 				</Row>
 			</Container>
+			</div>
+			{reveal !== 'off' && (
+				<DrawReveal
+					key={shuffleKey}
+					names={gifters.map((gifter) => gifter.name)}
+					leaving={reveal === 'fade'}
+					onDone={finishReveal}
+				/>
+			)}
 			<ModalComponent
 				show={showModal}
+				shuffleKey={shuffleKey}
 				onHide={() => setShowModal(false)}
+				onShuffle={shuffleDraw}
 				onReset={() => {
+					if (soundOn) {
+						resumeMusic();
+					}
 					setShowModal(false);
-					updateGifters([]);
+					setGifters([]);
+					setResult(new Map());
 				}}
 				result={result}
 			/>
 		</div>
 	);
 };
+
+function prefersReducedMotion(): boolean {
+	return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function getDrawHint(gifters: Gifter[]): string | null {
+	if (gifters.length === 0) {
+		return null;
+	}
+	if (gifters.length < 3) {
+		return 'Add at least 3 people to draw names.';
+	}
+	if (!canAssignGifters(gifters)) {
+		return 'These links make a draw impossible. Add more people, or unlink a couple.';
+	}
+	return null;
+}
 
 export default App;

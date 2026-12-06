@@ -4,7 +4,7 @@ export interface Gifter {
    */
   name: string;
   /**
-   * The name of another person who is banned from receiving a gift from the person
+   * People this person will not exchange gifts with. The same link is stored on both people.
    */
   bannedReceivers: string[];
 }

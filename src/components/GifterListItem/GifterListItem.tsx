@@ -10,9 +10,9 @@ interface Props {
 	 */
 	currentGifter: Gifter;
 	/**
-	 * Updates the gifters list
+	 * Links or unlinks people who should not exchange gifts
 	 */
-	updateGifters: (gifters: Gifter[]) => void;
+	onExclude: (name: string, excluded: string[]) => void;
 	/**
 	 * Callback function used to remove a gifter from the list
 	 */
@@ -27,14 +27,18 @@ interface Props {
  * Renders a gifter in the gifter list
  */
 const GifterListItem = forwardRef<HTMLLIElement, Props>(
-	({ currentGifter, updateGifters, removeGifter, gifters }, ref) => {
+	({ currentGifter, onExclude, removeGifter, gifters }, ref) => {
 		return (
 			<ListGroup.Item ref={ref} as='li' className={`d-flex justify-content-between align-items-center ${styles.item}`}>
-				<div className='ms-2 me-auto'>
-					<div className='me-2 fw-bold'>{currentGifter.name}</div>
+				<div className={`fw-bold ${styles.name}`}>{currentGifter.name}</div>
+				<div className={styles.exclude}>
+					<MultiSelect currentGifter={currentGifter} gifters={gifters} onExclude={onExclude} />
 				</div>
-				<MultiSelect currentGifter={currentGifter} gifters={gifters} updateGifters={updateGifters} />
-				<CloseButton className='ms-2' aria-label='Remove' onClick={() => removeGifter(currentGifter)} />
+				<CloseButton
+					className={styles.remove}
+					aria-label={`Remove ${currentGifter.name} from the list`}
+					onClick={() => removeGifter(currentGifter)}
+				/>
 			</ListGroup.Item>
 		);
 	}

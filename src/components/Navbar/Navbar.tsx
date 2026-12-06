@@ -1,3 +1,4 @@
+import type { FC } from 'react';
 import { Container, Navbar, Nav } from 'react-bootstrap';
 import localStyles from './Navbar.module.scss';
 
@@ -11,7 +12,7 @@ interface Props {
 /**
  * Renders the navbar component
  */
-const NavbarComponent: React.FC<Props> = ({ logo }) => {
+const NavbarComponent: FC<Props> = ({ logo }) => {
 	return (
 		<Navbar bg='primary'>
 			<Container>
