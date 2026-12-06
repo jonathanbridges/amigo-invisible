@@ -13,6 +13,12 @@
 	pointer-events: none;
 }
 
+.quick .hat {
+	animation:
+		arrive 220ms cubic-bezier(0.16, 0.84, 0.3, 1.15) var(--santa) forwards,
+		shake 0.18s ease-in-out var(--shake-start) 2;
+}
+
 .stage {
 	position: relative;
 	width: min(100% - 2rem, 32rem);
@@ -180,6 +186,7 @@
 
 @media (prefers-reduced-motion: reduce) {
 	.hat,
+	.quick .hat,
 	.wobble,
 	.ring,
 	.chip {

@@ -24,6 +24,7 @@ const App: FC = () => {
 	const [result, setResult] = useState<Map<string, string>>(savedParty.result);
 	const [showModal, setShowModal] = useState(savedParty.result.size > 0);
 	const [reveal, setReveal] = useState<'off' | 'play' | 'fade'>('off');
+	const [quickReveal, setQuickReveal] = useState(false);
 	const [shuffleKey, setShuffleKey] = useState(0);
 	const [soundOn, setSoundOn] = useState(readSoundPreference);
 	const fadeTimer = useRef<number | null>(null);
@@ -96,6 +97,7 @@ const App: FC = () => {
 			setShowModal(true);
 			return;
 		}
+		setQuickReveal(false);
 		setReveal('play');
 	}
 
@@ -127,6 +129,7 @@ const App: FC = () => {
 		if (prefersReducedMotion()) {
 			return;
 		}
+		setQuickReveal(true);
 		setShowModal(false);
 		setReveal('play');
 	}
@@ -164,6 +167,7 @@ const App: FC = () => {
 					key={shuffleKey}
 					names={gifters.map((gifter) => gifter.name)}
 					leaving={reveal === 'fade'}
+					quick={quickReveal}
 					onDone={finishReveal}
 				/>
 			)}

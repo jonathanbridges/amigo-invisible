@@ -10,6 +10,16 @@ const DROP_MS = 480;
 
 interface Plan {
 	/**
+	 * When Santa arrives
+	 */
+	santaDelay: number;
+	/**
+	 * How long a name takes to pop, spin, and drop
+	 */
+	popMs: number;
+	spinMs: number;
+	dropMs: number;
+	/**
 	 * When each name pops in, in list order
 	 */
 	popDelays: number[];
@@ -41,6 +51,10 @@ interface Props {
 	 */
 	leaving: boolean;
 	/**
+	 * A short replay for Shuffle. The first draw keeps the full ceremony.
+	 */
+	quick?: boolean;
+	/**
 	 * Called when the ceremony finishes
 	 */
 	onDone: () => void;
@@ -49,10 +63,10 @@ interface Props {
 /**
  * Clears into Santa, orbits the names, then drops them into the hat
  */
-const DrawReveal: FC<Props> = ({ names, leaving, onDone }) => {
+const DrawReveal: FC<Props> = ({ names, leaving, quick = false, onDone }) => {
 	const onDoneRef = useRef(onDone);
 	onDoneRef.current = onDone;
-	const [plan] = useState(() => buildPlan(names.length));
+	const [plan] = useState(() => buildPlan(names.length, quick));
 
 	useEffect(() => {
 		const timer = window.setTimeout(() => onDoneRef.current(), plan.revealAt);
@@ -61,15 +75,15 @@ const DrawReveal: FC<Props> = ({ names, leaving, onDone }) => {
 
 	return (
 		<div
-			className={`${styles.overlay} ${leaving ? styles.leaving : ''}`}
+			className={`${styles.overlay} ${quick ? styles.quick : ''} ${leaving ? styles.leaving : ''}`}
 			role='status'
 			aria-live='polite'
 			style={{
-				['--santa' as string]: `${SANTA_DELAY}ms`,
-				['--pop' as string]: `${POP_MS}ms`,
-				['--spin' as string]: `${SPIN_MS}ms`,
+				['--santa' as string]: `${plan.santaDelay}ms`,
+				['--pop' as string]: `${plan.popMs}ms`,
+				['--spin' as string]: `${plan.spinMs}ms`,
 				['--spin-delay' as string]: `${plan.spinStart}ms`,
-				['--drop' as string]: `${DROP_MS}ms`,
+				['--drop' as string]: `${plan.dropMs}ms`,
 				['--shake-start' as string]: `${plan.shakeStart}ms`
 			}}
 		>
@@ -108,28 +122,35 @@ function radiusFor(index: number): number {
 	return 132 + (index % 3) * 22;
 }
 
-function buildPlan(count: number): Plan {
-	const popStagger = Math.min(180, 900 / Math.max(count, 1));
-	const popStart = 980;
+function buildPlan(count: number, quick: boolean): Plan {
+	const popMs = quick ? 180 : POP_MS;
+	const spinMs = quick ? 700 : SPIN_MS;
+	const dropMs = quick ? 190 : DROP_MS;
+	const popStagger = quick ? Math.min(46, 200 / Math.max(count, 1)) : Math.min(180, 900 / Math.max(count, 1));
+	const popStart = quick ? 250 : 980;
 	const popDelays = Array.from({ length: count }, (_, index) => popStart + index * popStagger);
-	const spinStart = popStart + Math.max(count - 1, 0) * popStagger + POP_MS + 160;
+	const spinStart = popStart + Math.max(count - 1, 0) * popStagger + popMs + (quick ? 40 : 160);
 	const order = shuffled(count);
 	const dropDelays = new Array<number>(count);
-	let cursor = spinStart + SPIN_MS + 80;
+	let cursor = spinStart + spinMs + (quick ? 30 : 80);
 	order.forEach((nameIndex, turn) => {
 		if (turn > 0) {
-			cursor += 420 + Math.floor(Math.random() * 180);
+			cursor += quick ? 70 : 420 + Math.floor(Math.random() * 180);
 		}
 		dropDelays[nameIndex] = cursor;
 	});
 	const lastDrop = count === 0 ? cursor : Math.max(...dropDelays);
 	const firstDrop = count === 0 ? cursor : Math.min(...dropDelays);
 	return {
+		santaDelay: quick ? 40 : SANTA_DELAY,
+		popMs,
+		spinMs,
+		dropMs,
 		popDelays,
 		spinStart,
 		dropDelays,
-		shakeStart: firstDrop + 120,
-		revealAt: lastDrop + DROP_MS + 280
+		shakeStart: firstDrop + (quick ? 40 : 120),
+		revealAt: lastDrop + dropMs + (quick ? 70 : 280)
 	};
 }
 
